@@ -1,0 +1,2 @@
+minivim: main.c editor.c editor.h vim_io.h
+	gcc -Wall -Wextra -std=c11 main.c editor.c -o minivim

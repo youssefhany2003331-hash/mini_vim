@@ -1,15 +1,26 @@
 #include "vim_io.h"
 #include "editor.h"
-void mode(void)
+#define max_lines 100
+#define max_char 256
+char lines[max_lines][max_char];
+int line_count=0;
+void mode(FILE *file)
 {
+    while (line_count < 100 && fgets(lines[line_count], 256, file) != NULL)
+        {lines[line_count][strcspn(lines[line_count], "\n")] = '\0';
+        line_count++;}
+    if (line_count == 0)    line_count = 1;  
+
     int insert = 0;        /* 0 = Normal, 1 = Insert */
     int key = 0;
-    int row = 1;
-    int col = 1;
+    int row = 0;
+    int col = 0;
     int waiting_d=0;
     while (1) {
-        clear_screen();
-        printf("Mode: %s\n", insert ? "INSERT" : "NORMAL");
+        clear_screen(); 
+        for (int i = 0; i < line_count; i++)
+            printf("%s\n", lines[i]);   
+        printf("\n\nMode: %s\n", insert ? "INSERT" : "NORMAL");
         printf("Last key code: %d\n", key);
         printf("Last key char: %c\n", key);
         printf("Cursor in (%d,%d) ",row,col);
@@ -23,6 +34,9 @@ void mode(void)
         if (insert) {
             if (key == VIM_KEY_ESC)
                 insert = 0;
+            else{
+            lines[row][col]=key; 
+        }    
         } 
         //In normal
         else {
@@ -95,6 +109,19 @@ void mode(void)
         }
     }
 }
-void main(){
-    mode();
+
+int main(int argc,char *argv[]){
+    if(argc<2) {
+        printf("invalid");
+        return 1;
+    }
+    else {
+        FILE *file=fopen(argv[1],"r");
+        printf("open file sucess");
+        fprintf(file,"test");
+        mode(file);
+        fclose(file);
+    }
+
+    return 0;
 }
