@@ -34,9 +34,33 @@ void mode(FILE *file)
         if (insert) {
             if (key == VIM_KEY_ESC)
                 insert = 0;
-            else{
-            lines[row][col]=key; 
-        }    
+        else if (key >= 32 && key <= 126) {
+            lines[row][col]=key;}
+        switch(key){
+                case 'h':                 // left
+                case VIM_KEY_LEFT:
+                    if (col > 1)
+                        col--;
+                    break;
+
+                case 'j':                 // down
+                case VIM_KEY_DOWN:
+                    row++;
+                    break;
+
+                case 'k':                 // up
+                case VIM_KEY_UP:
+                    if (row > 1)
+                        row--;
+                    break;
+                
+                case 'l': //right
+                case VIM_KEY_RIGHT:                
+                    col++;
+                    break;
+                default:
+                    break;    
+            }
         } 
         //In normal
         else {
