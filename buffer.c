@@ -102,8 +102,7 @@ int buffer_delete_char(Buffer *buff, int line, int col){
         tmp[i] = tmp[i+1];
     }
     tmp = realloc(buff->buffer_line[line],len);
-    //if (tmp == NULL) return 0;
-    buff->buffer_line[line] = tmp;
+    if (tmp != NULL) buff->buffer_line[line] = tmp;
     buff->edited = 1;
     return 1;
 }
@@ -126,6 +125,47 @@ int buffer_insert_line(Buffer *buff, int line, const char *text){
     buff->buffer_line = tmp;
     buff->edited = 1;
     return 1;
+}
+int buffer_delete_line(Buffer *buff, int line){
+    if (buff == NULL || line < 0 || line > buff->line_num-1) return 0;
+    free(buff->buffer_line[line]);
+    for (int i = line; i < buff->line_num-1; i++){
+        buff->buffer_line[i] = buff->buffer_line[i+1];
+    }
+    buff->line_num --;
+    buff->edited = 1;
+    return 1;
+}
+int buffer_split_line(Buffer *buff, int line, int col){
+    if (buff == NULL || line < 0 || line >= buff->line_num) return 0;
+    int len = strlen(buff->buffer_line[line]);
+    if (col < 0 || col > len) return 0;
+    if(!buffer_insert_line(buff, line+1, &buff->buffer_line[line][col])) return 0;
+    buff->buffer_line[line][col] = '\0';
+    return 1;
+}
+int buffer_join_lines(Buffer *buff, int line){
+    if (buff == NULL || line < 0 || line >= buff->line_num-1) return 0;
+    int len_a = strlen(buff->buffer_line[line]);
+    int len_b = strlen(buff->buffer_line[line+1]);
+    if(len_a + len_b > MAX_LINE) return 0;
+    char *tmp = realloc(buff->buffer_line[line], len_a + len_b +1);
+    if (tmp == NULL) return 0;
+    memcpy(&tmp[len_a], buff->buffer_line[line+1],len_b+1 );
+    buff->buffer_line[line] = tmp;
+    if(!buffer_delete_line(buff, line+1)) return 0;
+    return 1;
+}
+const char *buffer_get_line(const Buffer *buff, int line){
+    if (buff == NULL || line < 0 || line >= buff->line_num) return NULL;
+    return buff->buffer_line[line];
+}
+
+int buffer_line_length(const Buffer *buff, int line){ 
+    const char *text = buffer_get_line(buff, line);
+    if (text == NULL) return 0;
+    int len = strlen(text);
+    return len;
 }
 //Call buffer_init once before the first buffer_load
 // any function return 1 on success, 0 on failure

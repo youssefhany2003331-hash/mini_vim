@@ -13,4 +13,9 @@ void buffer_free(Buffer *buff);
 int buffer_insert_char(Buffer *buff, int line, int col, char c);
 int buffer_delete_char(Buffer *buff, int line, int col);
 int buffer_insert_line(Buffer *buff, int line, const char *text);
+int buffer_delete_line(Buffer *buff, int line);
+int buffer_split_line(Buffer *buff, int line, int col);
+int buffer_join_lines(Buffer *buff, int line);
+const char *buffer_get_line(const Buffer *buff, int line);
+int buffer_line_length(const Buffer *buff, int line);
 #endif
