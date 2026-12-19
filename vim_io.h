@@ -7,8 +7,8 @@
  *        Returns VIM_KEY_EOF (-1) when the input has ended.
  *   void clear_screen(void)
  *        Clears the screen and moves the cursor to the top-left corner.
- *   void move_cursor(int row, int col)
- *        Moves the terminal cursor to 1-based (row, col).
+ *   void move_cursor(int line, int col)
+ *        Moves the terminal cursor to 1-based (line, col).
  *   int  vim_read_line(char *buf, size_t size)
  *        Reads one line typed by the user (the terminal echoes it and handles
  *        Backspace for you). Stores it in buf WITHOUT the newline.
@@ -104,16 +104,16 @@ static inline void clear_screen(void) {
     }
 }
 
-static inline void move_cursor(int row, int col) {
+static inline void move_cursor(int line, int col) {
     vim_init();
     fflush(stdout);
     if (vim__vt_ok) {
-        printf("\033[%d;%dH", row, col);
+        printf("\033[%d;%dH", line, col);
         fflush(stdout);
     } else {
         COORD pos;
         pos.X = (SHORT)(col - 1);
-        pos.Y = (SHORT)(row - 1);
+        pos.Y = (SHORT)(line - 1);
         SetConsoleCursorPosition(GetStdHandle(STD_OUTPUT_HANDLE), pos);
     }
 }
@@ -206,13 +206,13 @@ static inline void clear_screen(void) {
     fflush(stdout);
 }
 
-static inline void move_cursor(int row, int col) {
-    printf("\033[%d;%dH", row, col);
+static inline void move_cursor(int line, int col) {
+    printf("\033[%d;%dH", line, col);
     fflush(stdout);
 }
 
 /* Called right after an Esc byte on a real terminal. Distinguishes the Esc
- * key from escape sequences such as the arrow keys (Esc [ A). */
+ * key from escape sequences such as the arline keys (Esc [ A). */
 static inline int vim__read_escape(void) {
     struct termios t, quick;
     int c, result = VIM_KEY_ESC;

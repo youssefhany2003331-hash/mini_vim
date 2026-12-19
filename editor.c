@@ -1,87 +1,107 @@
 #include "vim_io.h"
+#include "buffer.h"
 #include "editor.h"
-#define max_lines 100
-#define max_char 256
-char lines[max_lines][max_char];
-int line_count=0;
-void mode(FILE *file)
-{
-    while (line_count < 100 && fgets(lines[line_count], 256, file) != NULL)
-        {lines[line_count][strcspn(lines[line_count], "\n")] = '\0';
-        line_count++;}
-    if (line_count == 0)    line_count = 1;  
-
-    int insert = 0;        /* 0 = Normal, 1 = Insert */
+void edit(Buffer* buff,const char *file_name)
+{ 
+    EditorMode mode = NORMAL_MODE;        
     int key = 0;
-    int row = 0;
+    int line = 0;
     int col = 0;
     int waiting_d=0;
+    int len_line ;
+    int line_num ;
     while (1) {
+        len_line = (int)strlen(buff->buffer_line[line]);
+        line_num = buff->line_num;
         clear_screen(); 
-        for (int i = 0; i < line_count; i++)
-            printf("%s\n", lines[i]);   
-        printf("\n\nMode: %s\n", insert ? "INSERT" : "NORMAL");
+        for (int i = 0; i < line_num ; i++)
+            printf("%s\n", buff->buffer_line[i]);   
+
+        if (mode==NORMAL_MODE)  printf("\n\n--NORMAL--\n");
+        else if (mode==INSERT_MODE)  printf("\n\n--INSERT--\n");
+        else if (mode==COMMAND_MODE)  printf("\n\n--COMMAND--\n");
+
+        //print mode
         printf("Last key code: %d\n", key);
         printf("Last key char: %c\n", key);
-        printf("Cursor in (%d,%d) ",row,col);
-        move_cursor(row, col);        // cursor
+        printf("Cursor in (%d,%d) ",line,col);
+
+        move_cursor(line+1, col+1);        // cursor
         fflush(stdout);
 
         key = read_key();
         if (key == VIM_KEY_EOF)
             break;
+        //in insert
+        if (mode==INSERT_MODE) {
+        switch (key)
+        {             
+            case VIM_KEY_ESC:
+                mode=NORMAL_MODE;
+                if (col > 0) col--;
+                break;
 
-        if (insert) {
-            if (key == VIM_KEY_ESC)
-                insert = 0;
-        else if (key >= 32 && key <= 126) {
-            lines[row][col]=key;}
-        switch(key){
-                case 'h':                 // left
-                case VIM_KEY_LEFT:
-                    if (col > 1)
-                        col--;
-                    break;
+            case VIM_KEY_LEFT:
+                if (col > 0)
+                    col--;
+                break;
 
-                case 'j':                 // down
-                case VIM_KEY_DOWN:
-                    row++;
-                    break;
+            case VIM_KEY_DOWN:
+                if(line<len_line-1)
+                    line++;
+                break;
 
-                case 'k':                 // up
-                case VIM_KEY_UP:
-                    if (row > 1)
-                        row--;
-                    break;
-                
-                case 'l': //right
-                case VIM_KEY_RIGHT:                
+            case VIM_KEY_UP:
+                if (line > 0)
+                    line--;
+                break;
+            
+            case VIM_KEY_RIGHT:
+                if (col<len_line)                
                     col++;
-                    break;
-                default:
-                    break;    
+                break;
+
+            case VIM_KEY_ENTER:
+                buffer_split_line(buff, line,  col);
+                line++;
+                col=0;
+                break;
+
+            case VIM_KEY_BACKSPACE:
+                if (col==0) buffer_join_lines(buff, line);
+                else buffer_delete_char(buff, line, col);
+                break;
+            
+            default:
+                if (key >= 32 && key <= 126) {
+                    buffer_insert_char(buff, line, col, key);
+                    col++;
+                }
+                break;
             }
-        } 
+    }    
+
         //In normal
-        else {
+        else if (mode==NORMAL_MODE)  {
             if (key != 'd') //if not d to make dd
                 waiting_d = 0;
             switch (key) {
                 case ':':                // to the command prompt
+                    mode=COMMAND_MODE;
                     break;
 
                 case 'i':                // to insert before cursor
-                    insert = 1;
+                    mode=INSERT_MODE;
                     break;
 
                 case 'a':                // to insert after cursor
-                    insert = 1;
+                    mode=INSERT_MODE;
                     col++;
                     break;
 
-                case 'd':
+                case 'd':                //dd Delete the current line.
                     if (waiting_d) {
-                        // pass
+                        buffer_delete_line(buff,line);
                         waiting_d = 0;
                     } else {
                         waiting_d = 1;      // first d
@@ -90,33 +110,42 @@ void mode(FILE *file)
                                     
                 case 'h':                 // left
                 case VIM_KEY_LEFT:
-                    if (col > 1)
+                    if (col > 0)
                         col--;
                     break;
 
                 case 'j':                 // down
                 case VIM_KEY_DOWN:
-                    row++;
+                    if(line<line_num-1)
+                        line++;
                     break;
 
                 case 'k':                 // up
                 case VIM_KEY_UP:
-                    if (row > 1)
-                        row--;
+                    if (line > 0)
+                        line--;
                     break;
                 
-                case 'l': //right
+                case 'l':                //right
                 case VIM_KEY_RIGHT:                
-                    col++;
+                    if (col<len_line-1)                
+                        col++;
                     break;
                 
                 case 'x':      //elete the character under the cursor.
+                    buffer_delete_char(buff, line , col);
                     break;
                 
                 case 'o':      //Open a new line below the current line and enter Insert mode.
+                    buffer_insert_line(buff, ++line,"");
+                    col=0;
+                    mode=INSERT_MODE;
                     break;
                 
                 case 'O':      //Open a new line above the current line and enter Insert mode.
+                    buffer_insert_line(buff, --line,"");
+                    col=0;
+                    mode=INSERT_MODE;
                     break;
                 
                 case 'u':      //Undo the last change.
@@ -131,21 +160,12 @@ void mode(FILE *file)
             if (key == 'q')  //break
                 break;
         }
+        else if(mode==COMMAND_MODE){
+            switch (key)
+            {             
+            default:
+                break;
+            }   
+        }
     }
-}
-
-int main(int argc,char *argv[]){
-    if(argc<2) {
-        printf("invalid");
-        return 1;
-    }
-    else {
-        FILE *file=fopen(argv[1],"r");
-        printf("open file sucess");
-        fprintf(file,"test");
-        mode(file);
-        fclose(file);
-    }
-
-    return 0;
 }
