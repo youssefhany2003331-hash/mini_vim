@@ -73,7 +73,7 @@ void edit(Buffer* buff,const char *file_name)
                     col--;
                 } else if (line > 0) {
                     col = (int)strlen(buff->buffer_line[line - 1]);  
-                    buffer_join_lines(buff, line);
+                    buffer_join_lines(buff, line-1);
                     line--;
                     }
                 break;
