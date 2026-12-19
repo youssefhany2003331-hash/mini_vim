@@ -5,6 +5,6 @@
 #define SCREEN_ROWS 24 
 #define SCREEN_COLS 80
 
-void display_draw(Editor *e);
+void display_draw(Editor *ed);
 
 #endif
