@@ -2,12 +2,9 @@
 #include <string.h>
 #include "vim_io.h"
 #include "command.h"
-#include "display.h"
+#include "buffer.h"
 
-#define CMD_MAX 128
-
-
-static char *trim(char *s) {
+static char *trim(char *s){
     size_t n;
     while (*s == ' ') s++;
     n = strlen(s);
@@ -15,60 +12,65 @@ static char *trim(char *s) {
     return s;
 }
 
-
-static void show_prompt(void) {
-    move_cursor(SCREEN_ROWS, 1);
-    printf("%-*s", SCREEN_COLS - 1, "");
-    move_cursor(SCREEN_ROWS, 1);
-    printf(":");
-    fflush(stdout);
-}
-
-
-static int save_file(Editor *e) {
+static int save_file(Editor *ed){
     char msg[256];
-    const char *name = e->buf.file_name ? e->buf.file_name : "[No Name]";
-    if (!buffer_save(&e->buf)) {
-        editor_set_message(e, "E212: Can't open file for writing");
+    const char *name = ed->buffer.file_name ? ed->buffer.file_name : "[No Name]";
+    if (!buffer_save(&ed->buffer)){
+        editor_set_message(ed, "E212: Can't open file for writing");
         return 0;
     }
-    snprintf(msg, sizeof(msg), "\"%s\" %dL written", name, e->buf.line_num);
-    editor_set_message(e, msg);
+    snprintf(msg, sizeof(msg), "\"%s\" %dL written", name, ed->buffer.line_num);
+    editor_set_message(ed, msg);
     return 1;
 }
 
-static void execute(Editor *e, const char *cmd) {
+static void command_run(Editor *ed){
     char msg[256];
+    char *cmd;
+    if (ed == NULL) return;
+    cmd = trim(ed->command);
+    if (cmd[0] == '\0') return;
 
-    if (cmd[0] == '\0') {
-    
-    } else if (strcmp(cmd, "w") == 0) {
-        save_file(e);
-    } else if (strcmp(cmd, "q") == 0) {
-        if (e->buf.edited)
-            editor_set_message(e, "E37: No write since last change (add ! to override)");
+    if (strcmp(cmd, "w") == 0){
+        save_file(ed);
+    } else if (strcmp(cmd, "q") == 0){
+        if (ed->buffer.edited)
+            editor_set_message(ed, "E37: No write since last change (add ! to override)");
         else
-            e->running = 0;
-    } else if (strcmp(cmd, "wq") == 0) {
-        if (save_file(e)) e->running = 0;   
-    } else if (strcmp(cmd, "q!") == 0) {
-        e->running = 0;
+            ed->running = 0;
+    } else if (strcmp(cmd, "wq") == 0){
+        if (save_file(ed)) ed->running = 0;
+    } else if (strcmp(cmd, "q!") == 0){
+        ed->running = 0;
     } else {
         snprintf(msg, sizeof(msg), "E492: Not an editor command: %s", cmd);
-        editor_set_message(e, msg);
+        editor_set_message(ed, msg);
     }
 }
 
-void command_run(Editor *e) {
-    char line[CMD_MAX];
-    if (e == NULL) return;
+void command_start(Editor *ed){
+    ed->mode = COMMAND_MODE;
+    ed->command_len = 0;
+    ed->command[0] = '\0';
+}
 
-    e->mode = MODE_COMMAND;
-    e->message[0] = '\0';
-    show_prompt();
-
-    if (vim_read_line(line, sizeof(line)) == 0 && line[0] != VIM_KEY_ESC)
-        execute(e, trim(line));        
-
-    e->mode = MODE_NORMAL;
+void command_key(Editor *ed, int key){
+    if (ed == NULL) return;
+    if (key == VIM_KEY_ESC){
+        ed->mode = NORMAL_MODE;
+    } else if (key == VIM_KEY_ENTER){
+        command_run(ed);
+        ed->mode = NORMAL_MODE;
+    } else if (key == VIM_KEY_BACKSPACE){
+        if (ed->command_len > 0){
+            ed->command_len--;
+            ed->command[ed->command_len] = '\0';
+        } else {
+            ed->mode = NORMAL_MODE;
+        }
+    } else if (key >= 32 && key <= 126 && ed->command_len < COMMAND_SIZE - 1){
+        ed->command[ed->command_len] = (char)key;
+        ed->command_len++;
+        ed->command[ed->command_len] = '\0';
+    }
 }
