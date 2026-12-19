@@ -68,8 +68,14 @@ void edit(Buffer* buff,const char *file_name)
                 break;
 
             case VIM_KEY_BACKSPACE:
-                if (col==0) buffer_join_lines(buff, line);
-                else buffer_delete_char(buff, line, col);
+                if (col > 0) {
+                    buffer_delete_char(buff, line, col - 1);  
+                    col--;
+                } else if (line > 0) {
+                    col = (int)strlen(buff->buffer_line[line - 1]);  
+                    buffer_join_lines(buff, line);
+                    line--;
+                    }
                 break;
             
             default:
