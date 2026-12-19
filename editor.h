@@ -1,29 +1,34 @@
-<<<<<<< HEAD
-=======
 #ifndef EDITOR_H
 #define EDITOR_H
 
 #include "buffer.h"
 
+#define MESSAGE_SIZE 128
+#define COMMAND_SIZE 64
+
 typedef enum {
-    MODE_NORMAL,
-    MODE_INSERT,
-    MODE_COMMAND
-} Mode;
+    NORMAL_MODE,
+    INSERT_MODE,
+    COMMAND_MODE
+} EditorMode;
 
 typedef struct {
-    Buffer buf;            
-    Mode   mode;          
-    int    row;            
-    int    col;           
-    int    top;            
-    int    running;   
-    char   message[128];   
+    Buffer buffer;
+    int cursor_row;
+    int cursor_col;
+    int want_col;
+    int top_line;
+    EditorMode mode;
+    int pending_key;
+    char message[MESSAGE_SIZE];
+    char command[COMMAND_SIZE];
+    int command_len;
+    int running;
 } Editor;
 
-void editor_init(Editor *e);
-void editor_free(Editor *e);
-void editor_set_message(Editor *e, const char *msg);
+int editor_init(Editor *ed, const char *file_name);
+void editor_free(Editor *ed); 
+void editor_run(Editor *ed); 
+void editor_set_message(Editor *ed, const char *text);
 
 #endif
->>>>>>> e6953b36e2e9136f0166cf519ae23e89096c27f8
