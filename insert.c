@@ -38,5 +38,25 @@ void insert_key(Editor *ed, int key){
     }
     else if(key == VIM_KEY_ENTER) insert_enter(ed);
     else if(key == VIM_KEY_BACKSPACE) insert_backspace(ed);
+    else if(key == VIM_KEY_LEFT){
+        if(ed->cursor_col > 0){
+            ed->cursor_col--;
+            ed->want_col = ed->cursor_col;
+        }
+    }
+    else if(key == VIM_KEY_RIGHT){
+        if(ed->cursor_col < buffer_line_length(&ed->buffer, ed->cursor_row)){
+            ed->cursor_col++;
+            ed->want_col = ed->cursor_col;
+        }
+    }
+    else if(key == VIM_KEY_UP || key == VIM_KEY_DOWN){
+        int row = ed->cursor_row + (key == VIM_KEY_UP ? -1 : 1);
+        if(row >= 0 && row < ed->buffer.line_num){
+            int len = buffer_line_length(&ed->buffer, row);
+            ed->cursor_row = row;
+            ed->cursor_col = ed->want_col < len ? ed->want_col : len;
+        }
+    }
     else insert_char(ed, key);   
 }
