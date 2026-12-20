@@ -1,2 +1,8 @@
-minivim: main.c editor.c editor.h vim_io.h
-	gcc -Wall -Wextra -std=c11 main.c editor.c -o minivim
+CC     = gcc
+CFLAGS = -Wall -Wextra -std=c11 -g
+
+minivim: main.c buffer.c command.c display.c editor.c insert.c
+	$(CC) $(CFLAGS) $^ -o $@
+
+clean:
+	rm -f minivim minivim.exe
