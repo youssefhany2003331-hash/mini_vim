@@ -30,7 +30,7 @@ static void insert_backspace(Editor *ed){
     ed->want_col = ed->cursor_col;
 }
 void insert_key(Editor *ed, int key){
-    if(ed == NULL || key < 32 || key > 126) return ;
+    if(ed == NULL) return ;
     if(key == VIM_KEY_ESC){
         ed->mode = NORMAL_MODE;
         if(ed->cursor_col > 0) ed->cursor_col--;

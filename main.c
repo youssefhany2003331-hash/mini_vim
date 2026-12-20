@@ -1,17 +1,25 @@
-#include "vim_io.h"
-#include "buffer.h"
+#include <stdio.h>
 #include "editor.h"
-int main(int argc,char *argv[]){
-    if (argc<2) {
-        printf("not found");
+#include "vim_io.h"
+
+int main(int argc, char *argv[]) {
+    Editor ed;
+
+    if (argc != 2) {
+        fprintf(stderr, "Usage: %s <filename>\n", argv[0]);
         return 1;
     }
-    char *file_name=argv[1];
-    Buffer buff;
-    buffer_init(&buff);
-    buffer_load(&buff,file_name);
-    edit(&buff,file_name);
-    buffer_free(&buff);
+
+    if (!editor_init(&ed, argv[1])) {
+        fprintf(stderr, "Error: cannot load file '%s'\n", argv[1]);
+        return 1;
+    }
+
+    editor_run(&ed);
+    editor_free(&ed);
+
+    clear_screen();          /* leave the terminal clean after quitting */
+    move_cursor(1, 1);
+    fflush(stdout);
     return 0;
 }
- 
