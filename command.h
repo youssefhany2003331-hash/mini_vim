@@ -1,6 +1,10 @@
 #ifndef COMMAND_H
 #define COMMAND_H
+
 #include "editor.h"
-void command_start(Editor *ed);
-void command_key(Editor *ed, int key);
+
+#define COMMAND_SIZE 64        // max length of a command after the colon
+
+void command_prompt(Editor *ed);
+
 #endif
