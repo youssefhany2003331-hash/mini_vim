@@ -1,65 +1,67 @@
 #include <stdio.h>
+#include <string.h>
 #include "vim_io.h"
 #include "display.h"
 
-#define TEXT_ROWS (SCREEN_ROWS - 1)   
+#define TEXT_ROWS (SCREEN_ROWS - 1)             // the last row is the status bar
 
-static const char *mode_name(EditorMode m) {
-    switch (m) {
-        case NORMAL_MODE:  return "NORMAL";
-        case INSERT_MODE:  return "INSERT";
-        case COMMAND_MODE: return "COMMAND";
-    }
-    return "?";
-}
-
-
-static void scroll_to_cursor(Editor *ed) {
-    if (ed->cursor_row < ed->top_line)
+// Moves the window over the text so the cursor is always inside it.
+static void scroll_to_cursor(Editor *ed)
+{
+    if (ed->cursor_row < ed->top_line) {
         ed->top_line = ed->cursor_row;
-    if (ed->cursor_row >= ed->top_line + TEXT_ROWS)
+    }
+    if (ed->cursor_row >= ed->top_line + TEXT_ROWS) {
         ed->top_line = ed->cursor_row - TEXT_ROWS + 1;
-    if (ed->top_line < 0) 
-        ed->top_line = 0;
-}
-
-static void draw_text(const Editor *ed) {
-    for (int i = 0; i < TEXT_ROWS; i++) {
-        int line = ed->top_line + i;
-        if (line < ed->buffer.line_num)
-            printf("%.*s\n", SCREEN_COLS, buffer_get_line(&ed->buffer, line));
-        else
-            printf("~\n");
+    }
+    if (ed->cursor_col < ed->left_col) {
+        ed->left_col = ed->cursor_col;
+    }
+    if (ed->cursor_col >= ed->left_col + SCREEN_COLS) {
+        ed->left_col = ed->cursor_col - SCREEN_COLS + 1;
     }
 }
 
-static void draw_status(const Editor *ed) {
-    const char *name = ed->buffer.file_name ? ed->buffer.file_name : "[No Name]";
-    char status[512];
-    snprintf(status, sizeof(status), "-- %s -- %s%s  %d,%d  %s",
-             mode_name(ed->mode), name, ed->buffer.edited ? " [+]" : "",
-             ed->cursor_row + 1, ed->cursor_col + 1, ed->message);
-    if (ed->mode == COMMAND_MODE)
-    snprintf(status, sizeof(status), ":%s", ed->command);
-    printf("%.*s", SCREEN_COLS, status);   
+static void draw_text(const Editor *ed)
+{
+    const char *text;
+    int row;
+    int line;
+
+    for (row = 0; row < TEXT_ROWS; row++) {
+        line = ed->top_line + row;
+        if (line < ed->buffer.line_num) {
+            text = buffer_get_line(&ed->buffer, line);
+            if (ed->left_col < (int)strlen(text)) {
+                text = text + ed->left_col;     // skip the part left of the screen
+            } else {
+                text = "";
+            }
+        } else {
+            text = "~";
+        }
+        // the spaces added up to SCREEN_COLS erase the old text on this row
+        printf("%-*.*s\n", SCREEN_COLS, SCREEN_COLS, text);
+    }
 }
 
-void display_draw(Editor *ed) {
-    int screen_row, screen_col;
-    if (ed == NULL) return;
+static void draw_status(const Editor *ed)
+{
+    char status[256];
+    const char *mode = (ed->mode == NORMAL_MODE) ? "NORMAL" : "INSERT";
 
+    snprintf(status, sizeof(status), "-- %s -- %s%s  %d,%d  %s",
+             mode, ed->buffer.file_name, ed->buffer.edited ? " [+]" : "",
+             ed->cursor_row + 1, ed->cursor_col + 1, ed->message);
+    printf("%-*.*s", SCREEN_COLS, SCREEN_COLS, status);
+}
+
+void display_draw(Editor *ed)
+{
     scroll_to_cursor(ed);
-    clear_screen();
+    move_cursor(1, 1);                          // draw over the old screen (no flicker)
     draw_text(ed);
     draw_status(ed);
-
-    screen_row = ed->cursor_row - ed->top_line + 1;  
-    screen_col = ed->cursor_col + 1;
-    if (ed->mode == COMMAND_MODE){                                 // cursor goes after the typed command
-        screen_row = SCREEN_ROWS;                                   // the status bar row
-        screen_col = ed->command_len + 2;                           // colon + text + one
-    }
-    if (screen_col > SCREEN_COLS) screen_col = SCREEN_COLS;
-    move_cursor(screen_row, screen_col);
+    move_cursor(ed->cursor_row - ed->top_line + 1, ed->cursor_col - ed->left_col + 1);
     fflush(stdout);
 }
