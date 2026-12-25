@@ -1,192 +1,90 @@
 #include "vim_io.h"
 #include "editor.h"
-#include "buffer.h"
+#include "normal.h"
 #include "insert.h"
-#include "command.h"
 #include "display.h"
 
-static void move_right(Editor *ed){
-    if(ed == NULL) return ;
-    int len = buffer_line_length(&ed->buffer, ed->cursor_row);
-    if(len == 0) return ;
-    int last = len - 1;     
-    if(ed->cursor_col < last){
-        ed->cursor_col++;
-        ed->want_col = ed->cursor_col;
-    }
-}
-static void move_left(Editor *ed){
-    if(ed == NULL) return ;
-    if(ed->cursor_col > 0){
-        ed->cursor_col--;
-        ed->want_col = ed->cursor_col;
-    }
-}
-static void move_up(Editor *ed){
-    if (ed == NULL) return ;
-    if(ed->cursor_row <=0) return ;
-    ed->cursor_row--;
-    int len = buffer_line_length(&ed->buffer, ed->cursor_row);
-    if (len == 0)
-        ed->cursor_col = 0;
-    else if (ed->want_col > len - 1)
-        ed->cursor_col = len - 1;
-    else
-        ed->cursor_col = ed->want_col;
-}
-static void move_down(Editor *ed){
-    if (ed == NULL) return ;
-    if(ed->cursor_row >= ed->buffer.line_num-1) return ;
-    ed->cursor_row++;
-    int len = buffer_line_length(&ed->buffer, ed->cursor_row);
-    if (len == 0)
-        ed->cursor_col = 0;
-    else if (ed->want_col > len - 1)
-        ed->cursor_col = len - 1;
-    else
-        ed->cursor_col = ed->want_col; 
-}
-static void normal_delete_char(Editor *ed){
-    int len;
-    buffer_delete_char(&ed->buffer, ed->cursor_row, ed->cursor_col);
-    len = buffer_line_length(&ed->buffer, ed->cursor_row);
-    if (ed->cursor_col >= len && ed->cursor_col > 0)
-        ed->cursor_col--;
-    ed->want_col = ed->cursor_col;
-}
-static void normal_delete_line(Editor *ed){
-    const char *text;
-    int col = 0;
-    if (!buffer_delete_line(&ed->buffer, ed->cursor_row)) return;
-    if (ed->cursor_row >= ed->buffer.line_num)
-        ed->cursor_row = ed->buffer.line_num - 1;
-    text = buffer_get_line(&ed->buffer, ed->cursor_row);
-    while (text != NULL && text[col] == ' ') col++;
-    if (col > 0 && text[col] == '\0') col--;
-    ed->cursor_col = col;
-    ed->want_col = ed->cursor_col;
-}
-static void normal_to_insert_same_line(Editor *ed){
-    if (buffer_line_length(&ed->buffer, ed->cursor_row) > 0)
-        ed->cursor_col++;
-    ed->mode = INSERT_MODE;
-}
-static void normal_to_insert_under_line(Editor *ed){
-    if (buffer_insert_line(&ed->buffer, ed->cursor_row + 1, "")) {
-        ed->cursor_row++;
-        ed->cursor_col = 0;
-        ed->want_col = 0;
-        ed->mode = INSERT_MODE;
-    }
-}
-static void normal_to_insert_above_line(Editor *ed){
-    if (buffer_insert_line(&ed->buffer, ed->cursor_row, "")) {
-        ed->cursor_col = 0;
-        ed->want_col = 0;
-        ed->mode = INSERT_MODE;
-    }
-}
-static void normal_key(Editor *ed, int key){
-    if (key != 'd')
-        ed->pending_key = 0;
-    switch (key) {
-        case ':':
-            command_start(ed);
-            break;
-        case 'i':
-            ed->mode = INSERT_MODE;
-            break;
-        case 'a':
-            normal_to_insert_same_line(ed);
-            break;
-        case 'o':  
-            normal_to_insert_under_line(ed);
-            break;
-        case 'O':
-            normal_to_insert_above_line(ed);
-            break;
-        case 'x':    
-            normal_delete_char(ed);
-            break;
-        case 'd':
-            if (ed->pending_key == 'd'){
-                ed->pending_key = 0;
-                normal_delete_line(ed);
-            }
-            else {
-                ed->pending_key = 'd';
-            }
-            break;
-        case 'h':
-            case VIM_KEY_LEFT:
-                move_left(ed);
-            break;
-        case 'j':
-            case VIM_KEY_DOWN:
-                move_down(ed);
-            break;
-        case 'k':
-            case VIM_KEY_UP:
-                move_up(ed);
-            break;
-        case 'l':
-            case VIM_KEY_RIGHT:
-                move_right(ed);
-            break;
-        case 'u':
-            break;
-        case VIM_KEY_CTRL_R:
-            break;
-        default:
-            break;
-    }
-}
-void editor_run(Editor *ed){
-    int key;
-    ed->running = 1;
-    while (ed->running){
-        display_draw(ed);
-        key = read_key();
-        ed->message[0] = '\0';
-        if (key == VIM_KEY_EOF)
-            break;
-        if(ed->mode == NORMAL_MODE){
-            normal_key(ed, key);
-        }
-        else if(ed->mode == INSERT_MODE){
-            insert_key(ed, key);
-        }
-        else if (ed->mode == COMMAND_MODE){
-            command_key(ed, key);
-        }
-    }
-}
-int editor_init(Editor *ed, const char *file_name){
-    if(ed == NULL || file_name == NULL) return 0;
+// Gives every variable its starting value, then loads the file.
+// Returns 1 if it worked, 0 if it failed.
+int editor_init(Editor *ed, const char *file_name)
+{
+    // the cursor and the screen start at the top left
     ed->cursor_row = 0;
     ed->cursor_col = 0;
     ed->want_col = 0;
     ed->top_line = 0;
-    ed->mode = NORMAL_MODE;    
+    ed->left_col = 0;
+
+    // we start in Normal mode, with no message and no half typed dd
+    ed->mode = NORMAL_MODE;
+    ed->pending_d = 0;
     ed->message[0] = '\0';
-    ed->pending_key = 0;
-    ed->command[0] = '\0';
-    ed->command_len = 0;
     ed->running = 0;
+
+    // where the last change started (used by undo)
+    ed->change_row = 0;
+    ed->change_col = 0;
+
+    // empty text and empty undo history
     buffer_init(&ed->buffer);
-    if(!buffer_load(&ed->buffer, file_name)) return 0;
+    undo_init(&ed->undo);
+
+    // read the file into the buffer
+    if (!buffer_load(&ed->buffer, file_name)) {
+        return 0;
+    }
+    // remember the first text, so u can go back to it
+    if (!undo_start(&ed->undo, &ed->buffer)) {
+        return 0;
+    }
     return 1;
 }
-void editor_free(Editor *ed){
-    if(ed == NULL) return ;
+
+// Frees all the memory before the program ends.
+void editor_free(Editor *ed)
+{
+    undo_free(&ed->undo);
     buffer_free(&ed->buffer);
 }
-void editor_set_message(Editor *ed, const char *text){
-    if(ed == NULL || text == NULL) return ;
-    int i = 0;
-    while(text[i] != '\0' && i < MESSAGE_SIZE - 1){
-        ed->message[i] = text[i];
-        i++;
+
+// Puts a text in the status bar.
+void editor_set_message(Editor *ed, const char *text)
+{
+    snprintf(ed->message, MESSAGE_SIZE, "%s", text);
+}
+
+// The main loop: draw, read one key, do what the key means, repeat.
+void editor_run(Editor *ed)
+{
+    int key;
+
+    ed->running = 1;
+    clear_screen();                             // only once, at the start
+    while (ed->running) {
+        // 1) show the text and the status bar
+        display_draw(ed);
+
+        // 2) wait for one key
+        key = read_key();
+        if (key == VIM_KEY_EOF) {
+            break;                              // no more input
+        }
+        ed->message[0] = '\0';                  // remove the old message
+
+        // 3) the meaning of the key depends on the mode
+        if (ed->mode == NORMAL_MODE) {
+            normal_key(ed, key);
+        } else {
+            insert_key(ed, key);
+        }
+
+        // 4) in Normal mode, save the change (if any) in the undo history.
+        //    Nothing is saved during Insert mode, so one Insert session is one undo step.
+        if (ed->mode == NORMAL_MODE && ed->buffer.changed) {
+            ed->buffer.changed = 0;
+            if (!undo_commit(&ed->undo, &ed->buffer, ed->change_row, ed->change_col)) {
+                editor_set_message(ed, "Out of memory: this change cannot be undone");
+            }
+        }
     }
-    ed->message[i] = '\0';
 }
