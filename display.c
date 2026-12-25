@@ -50,9 +50,10 @@ static void draw_status(const Editor *ed)
     char status[256];
     const char *mode = (ed->mode == NORMAL_MODE) ? "NORMAL" : "INSERT";
 
-    snprintf(status, sizeof(status), "-- %s -- %s%s  %d,%d  %s",
-             mode, ed->buffer.file_name, ed->buffer.edited ? " [+]" : "",
-             ed->cursor_row + 1, ed->cursor_col + 1, ed->message);
+    // the message comes before the file name, so a long name cannot hide it
+    snprintf(status, sizeof(status), "-- %s --  %d,%d  %s  %s%s",
+             mode, ed->cursor_row + 1, ed->cursor_col + 1, ed->message,
+             ed->buffer.file_name, ed->buffer.edited ? " [+]" : "");
     printf("%-*.*s", SCREEN_COLS, SCREEN_COLS, status);
 }
 

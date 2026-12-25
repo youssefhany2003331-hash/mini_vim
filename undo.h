@@ -9,6 +9,7 @@ typedef struct
 {
     char **lines;
     int line_num;
+    int empty;
     int cursor_row;
     int cursor_col;
 } Snapshot;
