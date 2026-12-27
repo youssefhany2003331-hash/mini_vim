@@ -204,6 +204,17 @@ void normal_key(Editor *ed, int key)
         }
         return;
     }
+    if (ed->pending_g)
+    {
+        ed->pending_g = 0;
+        if (key == 'g')
+        {
+            ed->cursor_row = 0;
+            ed->cursor_col = first_non_space_col(ed, 0);
+            ed->want_col = ed->cursor_col;
+        }
+        return;
+    }
 
     switch (key)
     {
@@ -228,6 +239,9 @@ void normal_key(Editor *ed, int key)
         break;
     case 'd':
         ed->pending_d = 1;
+        break;
+    case 'g':
+        ed->pending_g = 1;
         break;
     case 'i':
         insert_before_cursor(ed);
@@ -255,6 +269,21 @@ void normal_key(Editor *ed, int key)
         ed->cursor_col = buffer_line_length(&ed->buffer, ed->cursor_row);
         keep_col_inside_line(ed);
         ed->want_col = 100000;
+        break;
+    case 'A':
+        ed->cursor_col = buffer_line_length(&ed->buffer, ed->cursor_row);
+        ed->want_col = ed->cursor_col;
+        insert_before_cursor(ed);
+        break;
+    case 'G':
+        ed->cursor_row = ed->buffer.line_num - 1;
+        ed->cursor_col = first_non_space_col(ed, ed->cursor_row);
+        ed->want_col = ed->cursor_col;
+        break;
+    case 'I':
+        ed->cursor_col = first_non_space_col(ed, ed->cursor_row);
+        ed->want_col = ed->cursor_col;
+        insert_before_cursor(ed);
         break;
     case ':':
         command_prompt(ed);

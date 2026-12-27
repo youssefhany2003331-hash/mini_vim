@@ -21,6 +21,7 @@ typedef struct {
     int left_col;              // first column shown on the screen
     EditorMode mode;
     int pending_d;             // 1 after the first d of dd
+    int pending_g;
     int change_row;            // cursor row when the current change started
     int change_col;            // cursor column when the current change started
     char message[MESSAGE_SIZE];// text shown in the status bar
