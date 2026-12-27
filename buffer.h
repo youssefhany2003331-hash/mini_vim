@@ -1,6 +1,6 @@
 #ifndef BUFFER_H
 #define BUFFER_H
-#define MAX_LINE 201
+#define MAX_LINE 1001
 typedef struct {
     char **buffer_line;
     int line_num;
