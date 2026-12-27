@@ -1,5 +1,6 @@
 #include "vim_io.h"
 #include "insert.h"
+#include "normal.h"
 static void insert_char(Editor *ed, int key){
     if(key < 32 || key > 126) return ;
     int p = buffer_insert_char(&ed->buffer, ed->cursor_row, ed->cursor_col, (char)key);
@@ -41,41 +42,13 @@ static void click_escape(Editor *ed){
     if (ed->cursor_col > 0) ed->cursor_col--;
     ed->want_col = ed->cursor_col;
 }
-static void move_right(Editor *ed){
-    if(ed->cursor_col < buffer_line_length(&ed->buffer, ed->cursor_row)){
-            ed->cursor_col++;
-            ed->want_col = ed->cursor_col;
-    }
-}
-static void move_left(Editor *ed){
-    if(ed->cursor_col > 0){
-            ed->cursor_col--;
-            ed->want_col = ed->cursor_col;
-    }
-}
-static void move_up(Editor *ed){
-    if(ed->cursor_row > 0){
-        ed->cursor_row--;
-        int len = buffer_line_length(&ed->buffer, ed->cursor_row);
-        ed->cursor_col = ed->want_col;
-        if(ed->cursor_col > len) ed->cursor_col = len;
-    }
-}
-static void move_down(Editor *ed){
-    if(ed->cursor_row < ed->buffer.line_num-1){
-            ed->cursor_row++;
-            int len = buffer_line_length(&ed->buffer, ed->cursor_row);
-            ed->cursor_col = ed->want_col;
-            if(ed->cursor_col > len)ed->cursor_col = len;
-    }
-}
 void insert_key(Editor *ed, int key){
     if(key == VIM_KEY_ESC) click_escape(ed);
     else if(key == VIM_KEY_ENTER) click_enter(ed);
     else if(key == VIM_KEY_BACKSPACE) backspace(ed);
     else if(key == VIM_KEY_LEFT) move_left(ed);
     else if(key == VIM_KEY_RIGHT) move_right(ed);
-    else if(key == VIM_KEY_UP) move_up(ed);
-    else if(key == VIM_KEY_DOWN) move_down(ed);
+    else if(key == VIM_KEY_UP) move_up_down(ed, -1);
+    else if(key == VIM_KEY_DOWN) move_up_down(ed, 1);
     else insert_char(ed, key);   
 }

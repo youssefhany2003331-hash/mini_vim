@@ -1,28 +1,24 @@
 #include "vim_io.h"
 #include "normal.h"
 #include "command.h"
-
-// Remembers where the cursor is now, because a change starts here.
 static void remember_change_start(Editor *ed)
 {
     ed->change_row = ed->cursor_row;
     ed->change_col = ed->cursor_col;
 }
-
-// In Normal mode the cursor must stand on a character (or column 0 of an empty line).
 static void keep_col_inside_line(Editor *ed)
 {
     int length = buffer_line_length(&ed->buffer, ed->cursor_row);
-
-    if (ed->cursor_col > length - 1) {
-        ed->cursor_col = length - 1;
+    int max = (ed->mode == NORMAL_MODE) ? length - 1 : length;
+    if (ed->cursor_col > max) {
+        ed->cursor_col = max;
     }
     if (ed->cursor_col < 0) {
         ed->cursor_col = 0;
     }
 }
 
-static void move_left(Editor *ed)
+void move_left(Editor *ed)  //h
 {
     if (ed->cursor_col > 0) {
         ed->cursor_col--;
@@ -30,18 +26,16 @@ static void move_left(Editor *ed)
     }
 }
 
-static void move_right(Editor *ed)
+void move_right(Editor *ed) //l
 {
     int length = buffer_line_length(&ed->buffer, ed->cursor_row);
-
-    if (ed->cursor_col < length - 1) {
+    int i=ed->mode==NORMAL_MODE ? 1:0 ;
+    if (ed->cursor_col < length - i) {
         ed->cursor_col++;
         ed->want_col = ed->cursor_col;
     }
 }
-
-// step is 1 to go down and -1 to go up.
-static void move_up_down(Editor *ed, int step)
+void move_up_down(Editor *ed, int step) //j=1 k=-1 
 {
     int row = ed->cursor_row + step;
 
@@ -49,7 +43,7 @@ static void move_up_down(Editor *ed, int step)
         return;
     }
     ed->cursor_row = row;
-    ed->cursor_col = ed->want_col;              // try to keep the old column
+    ed->cursor_col = ed->want_col;            
     keep_col_inside_line(ed);
 }
 
@@ -57,14 +51,12 @@ static void delete_char(Editor *ed)
 {
     remember_change_start(ed);
     if (buffer_line_length(&ed->buffer, ed->cursor_row) == 0) {
-        ed->buffer.changed = 1;   // Vim counts x on an empty line for u
+        ed->buffer.changed = 1;  
     }
     buffer_delete_char(&ed->buffer, ed->cursor_row, ed->cursor_col);
     keep_col_inside_line(ed);
     ed->want_col = ed->cursor_col;
 }
-
-// Column of the first character that is not a space (the last column if the line is all spaces).
 static int first_non_space_col(const Editor *ed, int row)
 {
     const char *text = buffer_get_line(&ed->buffer, row);
@@ -82,7 +74,6 @@ static int first_non_space_col(const Editor *ed, int row)
 static void delete_line(Editor *ed)
 {
     remember_change_start(ed);
-    // for undo, Vim uses the first non-space column, but not a column after the cursor
     if (first_non_space_col(ed, ed->cursor_row) < ed->change_col) {
         ed->change_col = first_non_space_col(ed, ed->cursor_row);
     }
@@ -93,7 +84,6 @@ static void delete_line(Editor *ed)
     ed->cursor_col = first_non_space_col(ed, ed->cursor_row);
     ed->want_col = ed->cursor_col;
 }
-
 static void insert_before_cursor(Editor *ed)   // i
 {
     remember_change_start(ed);
@@ -108,7 +98,6 @@ static void insert_after_cursor(Editor *ed)    // a
     remember_change_start(ed);
     ed->mode = INSERT_MODE;
 }
-
 static void open_line_below(Editor *ed)        // o
 {
     remember_change_start(ed);
@@ -121,7 +110,6 @@ static void open_line_below(Editor *ed)        // o
     ed->want_col = 0;
     ed->mode = INSERT_MODE;
 }
-
 static void open_line_above(Editor *ed)        // O
 {
     remember_change_start(ed);
@@ -133,9 +121,6 @@ static void open_line_above(Editor *ed)        // O
     ed->want_col = 0;
     ed->mode = INSERT_MODE;
 }
-
-// After undo or redo the cursor may be outside the text: bring it back.
-// If its line does not exist any more, Vim goes to the first non-space character of the last line.
 static void fix_cursor_after_undo(Editor *ed)
 {
     if (ed->cursor_row >= ed->buffer.line_num) {
@@ -145,34 +130,31 @@ static void fix_cursor_after_undo(Editor *ed)
     keep_col_inside_line(ed);
     ed->want_col = ed->cursor_col;
 }
-
 static void undo(Editor *ed)                   // u
 {
     if (!undo_can_undo(&ed->undo)) {
         editor_set_message(ed, "Already at oldest change");
-        ed->want_col = ed->cursor_col;     // like Vim, j and k keep this column
+        ed->want_col = ed->cursor_col;    
     } else if (!undo_undo(&ed->undo, &ed->buffer, &ed->cursor_row, &ed->cursor_col)) {
         editor_set_message(ed, "Out of memory: cannot undo");
     } else {
         fix_cursor_after_undo(ed);
     }
 }
-
 static void redo(Editor *ed)                   // Ctrl-R
 {
     if (!undo_can_redo(&ed->undo)) {
         editor_set_message(ed, "Already at newest change");
-        ed->want_col = ed->cursor_col;     // like Vim, j and k keep this column
+        ed->want_col = ed->cursor_col;    
     } else if (!undo_redo(&ed->undo, &ed->buffer, &ed->cursor_row, &ed->cursor_col)) {
         editor_set_message(ed, "Out of memory: cannot redo");
     } else {
         fix_cursor_after_undo(ed);
     }
 }
-
 void normal_key(Editor *ed, int key)
 {
-    if (ed->pending_d) {                        // the key after a d
+    if (ed->pending_d) {              
         ed->pending_d = 0;
         if (key == 'd') {
             delete_line(ed);
