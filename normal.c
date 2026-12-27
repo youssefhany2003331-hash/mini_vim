@@ -95,6 +95,7 @@ static void insert_after_cursor(Editor *ed)    // a
     if (buffer_line_length(&ed->buffer, ed->cursor_row) > 0) {
         ed->cursor_col++;
     }
+    ed->want_col = ed->cursor_col;    
     remember_change_start(ed);
     ed->mode = INSERT_MODE;
 }
