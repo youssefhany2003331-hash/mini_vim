@@ -58,10 +58,7 @@ int buffer_insert_line(Buffer *buff, int line, char *text){
     return 1;
 }
 int buffer_delete_line(Buffer *buff, int line){
-    if(buff->empty == 1){
-        buff->changed = 1;
-        return 1;
-    }
+    if(buff->empty == 1) return 1;
     if(buff->line_num == 1){
         buff->buffer_line[0][0] = '\0';
         buff->empty = 1;
